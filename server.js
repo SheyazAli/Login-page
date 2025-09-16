@@ -6,6 +6,7 @@ const nocache = require("nocache");
 require("dotenv").config();
 //const fs = require('fs');
 
+
 app.use(express.static("public"));
 app.set("view engine", "hbs");
 app.use(express.json());
@@ -55,10 +56,23 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-const username = process.env.USERNAME;
-const password = process.env.PASSWORD;
-const userAdmin = process.env.USERADMIN;
-const passAdmin = process.env.PASSADMIN;
+app.use((err, req, res, next) => {
+  console.error(err.stack)
+  res.status(500).send('Something broke')
+})
+
+
+// const username = process.env.USERNAME;
+// const password = process.env.PASSWORD;
+// const userAdmin = process.env.USERADMIN;
+// const passAdmin = process.env.PASSADMIN;
+
+let credentials = [];
+try {
+  credentials = JSON.parse(process.env.CREDENTIALS);
+} catch (err) {
+  console.error("Error parsing CREDENTIALS:", err.message);
+}
 const port = process.env.PORT;
 
 // Show login page
@@ -71,15 +85,15 @@ app.get("/", redirectIfLoggedIn, (req, res) => {
 
 // Verify login
 app.post("/verify", (req, res) => {
-  if (req.body.username === username && req.body.password === password) {
-    req.session.user = { type: "user", name: req.body.username };
+  const { username, password } = req.body;
+
+  const foundUser = credentials.find(
+    (u) => u.username === username && u.password === password
+  );
+
+  if (foundUser) {
+    req.session.user = { type: foundUser.type, name: foundUser.username };
     res.redirect("/home");
-  } else if (
-    req.body.username === userAdmin &&
-    req.body.password === passAdmin
-  ) {
-    req.session.user = { type: "admin", name: req.body.username };
-    res.redirect("/home"); // admin also goes to home
   } else {
     res.render("login", { msg: "Invalid credentials" });
   }
